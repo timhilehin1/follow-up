@@ -40,16 +40,33 @@ export default function NewMember() {
     serviceUnitStatus: "",
     reminder: "",
     suggestions: "",
-    birthday: "",
     emergencyContact: "",
+    anniversaryMonth: "",
+    anniversaryDay: "",
   };
 
   const [newMember, setNewMember] = useState(defaultMemberState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
+  const isMarried = newMember.relationshipStatus === "married";
+
+  function handleRelationshipChange(value: string) {
+    setNewMember({
+      ...newMember,
+      relationshipStatus: value,
+      // Clear anniversary if no longer married
+      ...(value !== "married" && { anniversaryMonth: "", anniversaryDay: "" }),
+    });
+  }
+
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
+
+    // Validate anniversary for married members
+    if (isMarried && (!newMember.anniversaryMonth || !newMember.anniversaryDay)) {
+      return;
+    }
 
     // Validate required fields
     if (
@@ -62,7 +79,8 @@ export default function NewMember() {
       !newMember.occupation ||
       !newMember.serviceUnitStatus ||
       !newMember.reminder ||
-      !newMember.birthday ||
+      !newMember.birthMonth ||
+      !newMember.birthDay ||
       !newMember.emergencyContact
     ) {
       return;
@@ -117,7 +135,11 @@ export default function NewMember() {
         occupation: newMember.occupation,
         service_unit_status: newMember.serviceUnitStatus,
         service_unit_name: newMember.serviceUnitName || null, // Only if service_unit_status is "yes"
-        birthday: newMember.birthday,
+        // Built at submit time so a month changed after the day is still saved correctly
+        birthday: `${newMember.birthMonth}/${newMember.birthDay}`,
+        wedding_anniversary: isMarried
+          ? `${newMember.anniversaryMonth}/${newMember.anniversaryDay}`
+          : null,
         reminder: newMember.reminder,
         suggestions: newMember.suggestions || null,
         emergency_contact: newMember.emergencyContact,
@@ -315,11 +337,7 @@ export default function NewMember() {
                 id="birthday-day"
                 value={newMember.birthDay}
                 onChange={(e) =>
-                  setNewMember({
-                    ...newMember,
-                    birthDay: e.target.value,
-                    birthday: `${newMember.birthMonth}/${e.target.value}`,
-                  })
+                  setNewMember({ ...newMember, birthDay: e.target.value })
                 }
                 required
                 className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -392,12 +410,7 @@ export default function NewMember() {
                 name="relationshipStatus"
                 value="single"
                 checked={newMember.relationshipStatus === "single"}
-                onChange={(e) =>
-                  setNewMember({
-                    ...newMember,
-                    relationshipStatus: e.target.value,
-                  })
-                }
+                onChange={(e) => handleRelationshipChange(e.target.value)}
                 required
                 className="w-4 h-4 text-blue-600 focus:ring-blue-500"
               />
@@ -412,12 +425,7 @@ export default function NewMember() {
                 name="relationshipStatus"
                 value="dating"
                 checked={newMember.relationshipStatus === "dating"}
-                onChange={(e) =>
-                  setNewMember({
-                    ...newMember,
-                    relationshipStatus: e.target.value,
-                  })
-                }
+                onChange={(e) => handleRelationshipChange(e.target.value)}
                 className="w-4 h-4 text-blue-600 focus:ring-blue-500"
               />
               <label htmlFor="dating" className="ml-2 text-gray-700">
@@ -431,12 +439,7 @@ export default function NewMember() {
                 name="relationshipStatus"
                 value="married"
                 checked={newMember.relationshipStatus === "married"}
-                onChange={(e) =>
-                  setNewMember({
-                    ...newMember,
-                    relationshipStatus: e.target.value,
-                  })
-                }
+                onChange={(e) => handleRelationshipChange(e.target.value)}
                 className="w-4 h-4 text-blue-600 focus:ring-blue-500"
               />
               <label htmlFor="married" className="ml-2 text-gray-700">
@@ -445,6 +448,65 @@ export default function NewMember() {
             </div>
           </div>
         </div>
+
+        {/* Wedding Anniversary (married only) */}
+        {isMarried && (
+          <div className="bg-white p-6 rounded-lg shadow-sm mb-4">
+            <label className="block font-medium text-gray-800 mb-2">
+              Wedding Anniversary <span className="text-red-500">*</span>
+              <span className="text-sm font-normal text-gray-500 ml-2">
+                (Will be saved as MM/DD format)
+              </span>
+              <span className="block text-sm font-normal text-gray-500 mt-1">
+                We'd love to celebrate with you
+              </span>
+            </label>
+            <div className="flex gap-4">
+              <div className="w-1/2">
+                <select
+                  id="anniversary-month"
+                  value={newMember.anniversaryMonth}
+                  onChange={(e) =>
+                    setNewMember({
+                      ...newMember,
+                      anniversaryMonth: e.target.value,
+                    })
+                  }
+                  required
+                  className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Month</option>
+                  {months.map((m, i) => (
+                    <option key={i} value={(i + 1).toString().padStart(2, "0")}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="w-1/2">
+                <select
+                  id="anniversary-day"
+                  value={newMember.anniversaryDay}
+                  onChange={(e) =>
+                    setNewMember({
+                      ...newMember,
+                      anniversaryDay: e.target.value,
+                    })
+                  }
+                  required
+                  className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Day</option>
+                  {days.map((d) => (
+                    <option key={d} value={d.toString().padStart(2, "0")}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Phone Number */}
         <div className="bg-white p-6 rounded-lg shadow-sm mb-4">
