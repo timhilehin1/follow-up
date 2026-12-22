@@ -4,28 +4,83 @@ import { supabase } from "../lib/supabase";
 import { toast, Toaster } from "sonner";
 import { MdErrorOutline } from "react-icons/md";
 
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const days = Array.from({ length: 31 }, (_, i) => i + 1);
+
+const defaultFormState = {
+  fullName: "",
+  email: "",
+  relationshipStatus: "",
+  anniversaryMonth: "",
+  anniversaryDay: "",
+  emergencyContact: "",
+};
+
 export default function UpdateDetails() {
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({
-    fullName: "",
-    email: "",
-    emergencyContact: "",
-  });
+  const [form, setForm] = useState(defaultFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+
+  const isMarried = form.relationshipStatus === "married";
 
   function isValidEmail(email: string) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
+  function handleRelationshipChange(value: string) {
+    setForm({
+      ...form,
+      relationshipStatus: value,
+      // Clear anniversary if no longer married
+      ...(value !== "married" && { anniversaryMonth: "", anniversaryDay: "" }),
+    });
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!form.fullName || !form.email || !form.emergencyContact) return;
+    if (!form.fullName || !form.email) return;
 
     if (!isValidEmail(form.email)) {
       toast.error("Please enter a valid email address", {
+        icon: <MdErrorOutline size={20} color="#FF3B30" />,
+      });
+      return;
+    }
+
+    if (isMarried && (!form.anniversaryMonth || !form.anniversaryDay)) return;
+
+    // Only send fields the member filled in, so existing data is never overwritten with blanks
+    const updates: Record<string, string | null> = {};
+    if (form.relationshipStatus) {
+      updates.relationship_status = form.relationshipStatus;
+      // Clear any saved anniversary when the member is no longer married
+      updates.wedding_anniversary = isMarried
+        ? `${form.anniversaryMonth}/${form.anniversaryDay}`
+        : null;
+    }
+    if (form.emergencyContact.trim()) {
+      updates.emergency_contact = form.emergencyContact.trim();
+    }
+
+    if (Object.keys(updates).length === 0) {
+      toast.error("Please fill in at least one detail to update", {
         icon: <MdErrorOutline size={20} color="#FF3B30" />,
       });
       return;
@@ -54,7 +109,7 @@ export default function UpdateDetails() {
 
       const { error: updateError } = await supabase
         .from("members")
-        .update({ emergency_contact: form.emergencyContact })
+        .update(updates)
         .eq("email", normalizedEmail);
 
       if (updateError) throw updateError;
@@ -88,11 +143,11 @@ export default function UpdateDetails() {
             />
           </svg>
           <h2 className="text-2xl font-bold text-gray-800 mb-2">
-      Thank you for updating your records!
+            Thank you for updating your records!
           </h2>
           <p className="text-gray-600">
-            Your emergency contact has been saved successfully. We appreciate
-            you keeping your details up to date.
+            Your details have been saved successfully. We appreciate you
+            keeping your details up to date.
           </p>
         </div>
       </div>
@@ -106,8 +161,9 @@ export default function UpdateDetails() {
       <div className="bg-blue-600 text-white p-6 rounded-t-lg border-b-8 border-blue-800">
         <h1 className="text-2xl font-bold">CHEMIST MAP — UPDATE YOUR DETAILS</h1>
         <p className="mt-2">
-          Fill in your email and emergency contact below. If your email is
-          already in our records, we'll update your details right away.
+          Fill in your email and the details you'd like to update. If your
+          email is already in our records, we'll update your details right
+          away. Leave anything you don't want to change blank.
         </p>
       </div>
 
@@ -149,13 +205,95 @@ export default function UpdateDetails() {
           />
         </div>
 
+        {/* Relationship Status */}
+        <div className="bg-white p-6 rounded-lg shadow-sm mb-4">
+          <label className="block font-medium text-gray-800 mb-2">
+            Relationship Status
+          </label>
+          <div className="flex flex-col gap-2">
+            {[
+              { value: "single", label: "Single" },
+              { value: "dating", label: "Dating" },
+              { value: "married", label: "Married" },
+            ].map((option) => (
+              <div key={option.value} className="flex items-center">
+                <input
+                  id={option.value}
+                  type="radio"
+                  name="relationshipStatus"
+                  value={option.value}
+                  checked={form.relationshipStatus === option.value}
+                  onChange={(e) => handleRelationshipChange(e.target.value)}
+                  className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                />
+                <label htmlFor={option.value} className="ml-2 text-gray-700">
+                  {option.label}
+                </label>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Wedding Anniversary (married only) */}
+        {isMarried && (
+          <div className="bg-white p-6 rounded-lg shadow-sm mb-4">
+            <label className="block font-medium text-gray-800 mb-2">
+              Wedding Anniversary <span className="text-red-500">*</span>
+              <span className="text-sm font-normal text-gray-500 ml-2">
+                (Will be saved as MM/DD format)
+              </span>
+              <span className="block text-sm font-normal text-gray-500 mt-1">
+                We'd love to celebrate with you
+              </span>
+            </label>
+            <div className="flex gap-4">
+              <div className="w-1/2">
+                <select
+                  id="anniversary-month"
+                  value={form.anniversaryMonth}
+                  onChange={(e) =>
+                    setForm({ ...form, anniversaryMonth: e.target.value })
+                  }
+                  required
+                  className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Month</option>
+                  {months.map((m, i) => (
+                    <option key={i} value={(i + 1).toString().padStart(2, "0")}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="w-1/2">
+                <select
+                  id="anniversary-day"
+                  value={form.anniversaryDay}
+                  onChange={(e) =>
+                    setForm({ ...form, anniversaryDay: e.target.value })
+                  }
+                  required
+                  className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Day</option>
+                  {days.map((d) => (
+                    <option key={d} value={d.toString().padStart(2, "0")}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Emergency Contact */}
         <div className="bg-white p-6 rounded-lg shadow-sm mb-4">
           <label
             className="block font-medium text-gray-800 mb-2"
             htmlFor="emergencyContact"
           >
-            Emergency Contact <span className="text-red-500">*</span>
+            Emergency Contact
             <span className="block text-sm font-normal text-gray-500 mt-1">
               A person we can reach if you are not available
             </span>
@@ -167,7 +305,6 @@ export default function UpdateDetails() {
             onChange={(e) =>
               setForm({ ...form, emergencyContact: e.target.value })
             }
-            required
             placeholder="Name and phone number"
             className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -186,9 +323,7 @@ export default function UpdateDetails() {
           </button>
           <button
             type="reset"
-            onClick={() =>
-              setForm({ fullName: "", email: "", emergencyContact: "" })
-            }
+            onClick={() => setForm(defaultFormState)}
             className="px-4 py-2 text-blue-600 hover:underline"
           >
             Clear form

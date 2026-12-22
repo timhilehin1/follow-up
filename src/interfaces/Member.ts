@@ -17,6 +17,9 @@ export interface Member {
   reminder?: string | null;
   suggestions?: string | null;
   gender?: string | null;
+  birthday?: string | null; // MM/DD
+  emergency_contact?: string | null;
+  wedding_anniversary?: string | null; // MM/DD
 }
 
 export interface MemberNote {
@@ -44,6 +47,8 @@ export interface NewMember {
   reminder: string;
   suggestions: string;
   birthday: string;
+  anniversaryMonth: string;
+  anniversaryDay: string;
 }
 
 export const defaultMemberState: NewMember = {
@@ -61,4 +66,6 @@ export const defaultMemberState: NewMember = {
   reminder: "",
   suggestions: "",
   birthday: "",
+  anniversaryMonth: "",
+  anniversaryDay: "",
 };
