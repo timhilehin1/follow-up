@@ -66,20 +66,9 @@ export default function UpdateDetails() {
 
     if (isMarried && (!form.anniversaryMonth || !form.anniversaryDay)) return;
 
-    // Only send fields the member filled in, so existing data is never overwritten with blanks
-    const updates: Record<string, string | null> = {};
-    if (form.relationshipStatus) {
-      updates.relationship_status = form.relationshipStatus;
-      // Clear any saved anniversary when the member is no longer married
-      updates.wedding_anniversary = isMarried
-        ? `${form.anniversaryMonth}/${form.anniversaryDay}`
-        : null;
-    }
-    if (form.emergencyContact.trim()) {
-      updates.emergency_contact = form.emergencyContact.trim();
-    }
+    const emergencyContact = form.emergencyContact.trim();
 
-    if (Object.keys(updates).length === 0) {
+    if (!form.relationshipStatus && !emergencyContact) {
       toast.error("Please fill in at least one detail to update", {
         icon: <MdErrorOutline size={20} color="#FF3B30" />,
       });
@@ -90,15 +79,24 @@ export default function UpdateDetails() {
     const normalizedEmail = form.email.toLowerCase().trim();
 
     try {
-      const { data: existing, error: fetchError } = await supabase
-        .from("members")
-        .select("id")
-        .eq("email", normalizedEmail)
-        .limit(1);
+      // Saved through a database function so RLS doesn't block the public page.
+      // Blank (null) values leave the existing data unchanged. When a status is
+      // sent, the anniversary is saved if married and cleared otherwise.
+      const { data: found, error: updateError } = await supabase.rpc(
+        "update_member_details",
+        {
+          member_email: normalizedEmail,
+          new_contact: emergencyContact || null,
+          new_status: form.relationshipStatus || null,
+          new_anniversary: isMarried
+            ? `${form.anniversaryMonth}/${form.anniversaryDay}`
+            : null,
+        }
+      );
 
-      if (fetchError) throw fetchError;
+      if (updateError) throw updateError;
 
-      if (!existing || existing.length === 0) {
+      if (!found) {
         toast.error(
           "We couldn't find your email in our records. Please fill in the full registration form.",
           { icon: <MdErrorOutline size={20} color="#FF3B30" /> }
@@ -106,13 +104,6 @@ export default function UpdateDetails() {
         setTimeout(() => navigate("/new"), 3000);
         return;
       }
-
-      const { error: updateError } = await supabase
-        .from("members")
-        .update(updates)
-        .eq("email", normalizedEmail);
-
-      if (updateError) throw updateError;
 
       setIsSubmitted(true);
     } catch (err) {
@@ -305,7 +296,7 @@ export default function UpdateDetails() {
             onChange={(e) =>
               setForm({ ...form, emergencyContact: e.target.value })
             }
-            placeholder="Name and phone number"
+            placeholder="phone number"
             className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
